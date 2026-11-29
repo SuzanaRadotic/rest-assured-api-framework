@@ -19,7 +19,6 @@ Automated API test suite for the hosted Sprint 4 version (api-v4) of the [Practi
 | Categories | `PUT /categories/{id}` | update verified by reading the category back |
 | Categories | `DELETE /categories/{id}` | 204, then 404 when the category is requested again |
 | Categories | `GET /categories/tree/{id}` | non-existent category returns 404 |
-| Routing | unknown path, `PUT` / `PATCH` on `/categories` | 404 and 405 |
 
 ## Technology Stack
 
