@@ -2,7 +2,7 @@
 
 [![Rest Assured API Tests](https://github.com/SuzanaRadotic/rest-assured-api-framework/actions/workflows/maven-tests.yml/badge.svg)](https://github.com/SuzanaRadotic/rest-assured-api-framework/actions/workflows/maven-tests.yml)
 
-Automated API test suite for the [Practice Software Testing API](https://api.practicesoftwaretesting.com/api/documentation), built with Java, RestAssured and TestNG.
+Automated API test suite for the hosted Sprint 4 version (api-v4) of the [Practice Software Testing API](https://api.practicesoftwaretesting.com/api/documentation), built with Java, RestAssured and TestNG.
 
 **Live Allure report:** https://SuzanaRadotic.github.io/rest-assured-api-framework/ (latest successful run on `master`)
 

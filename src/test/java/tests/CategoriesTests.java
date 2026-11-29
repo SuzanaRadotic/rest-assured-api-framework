@@ -68,7 +68,7 @@ public class CategoriesTests extends BaseTest {
         softly.assertAll();
     }
 
-    @Story("Routing and HTTP methods")
+    @Story("GET /categories")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn404WhenResourceIsNotFound() {
 
@@ -78,7 +78,7 @@ public class CategoriesTests extends BaseTest {
                 .statusCode(404);
     }
 
-    @Story("Routing and HTTP methods")
+    @Story("GET /categories")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldNotAllowPutMethodOnCategoriesEndpoint() {
 
@@ -88,7 +88,7 @@ public class CategoriesTests extends BaseTest {
                 .statusCode(405);
     }
 
-    @Story("Routing and HTTP methods")
+    @Story("GET /categories")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldNotAllowPatchMethodOnCategoriesEndpoint() {
 
