@@ -5,7 +5,9 @@ import api.CategoryClient;
 import io.restassured.response.Response;
 import models.CategoryRequest;
 import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeSuite;
 import utils.AllureAttachments;
+import utils.AllureEnvironment;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -73,6 +75,11 @@ public abstract class BaseTest {
         trackCreatedCategory(response);
         response.then().statusCode(201);
         return response.jsonPath().getInt("id");
+    }
+
+    @BeforeSuite(alwaysRun = true)
+    public void writeAllureEnvironment() {
+        AllureEnvironment.write();
     }
 
     @AfterMethod(alwaysRun = true)

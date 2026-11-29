@@ -1,32 +1,47 @@
 # RestAssured API Test Framework
 
-Automated API test suite for the [Practice Software Testing API](https://api.practicesoftwaretesting.com/api/documentation), built with RestAssured and TestNG.
+[![Rest Assured API Tests](https://github.com/SuzanaRadotic/rest-assured-api-framework/actions/workflows/maven-tests.yml/badge.svg)](https://github.com/SuzanaRadotic/rest-assured-api-framework/actions/workflows/maven-tests.yml)
+
+Automated API test suite for the hosted Sprint 4 version (api-v4) of the [Practice Software Testing API](https://api.practicesoftwaretesting.com/api/documentation), built with Java, RestAssured and TestNG.
+
+**Live Allure report:** https://SuzanaRadotic.github.io/rest-assured-api-framework/ (latest successful run on `master`)
 
 ## What Is Covered
 
-The framework currently automates testing of the following API areas:
+**18 automated API tests** across authentication and category management, including negative scenarios.
 
-- Authentication (login)
-- Category management (CRUD operations)
-- Request and response validation
-- Positive and negative API scenarios
-- JSON serialization/deserialization using Jackson
-- Test data generation for unique test resources
+| Area | Endpoint | Scenarios |
+|---|---|---|
+| Authentication | `POST /users/login` | successful login; unknown user returns 401 |
+| Authentication | `GET /users/me` | authenticated request; missing token returns 401; invalid token returns 401 |
+| Categories | `GET /categories` | status 200; every category has an id, name and slug; unknown path returns 404; `PUT` / `PATCH` return 405 |
+| Categories | `POST /categories` | 201 with response data matching the request; missing name returns 422 (both `null` and absent field); duplicate slug returns 409 |
+| Categories | `PUT /categories/{id}` | update verified by reading the category back |
+| Categories | `DELETE /categories/{id}` | 204, then 404 when the category is requested again |
+| Categories | `GET /categories/tree/{id}` | non-existent category returns 404 |
+| Routing | unknown path, `PUT` / `PATCH` on `/categories` | 404 and 405 |
 
 ## Technology Stack
 
 - **Java 17**
 - **Maven** – build and dependency management
 - **RestAssured 6.x** – API testing
-- **TestNG 7.x** – test runner
+- **TestNG 7.x** – test runner and test grouping
 - **Jackson** – JSON serialization/deserialization
+- **DataFaker** – test data generation
 - **Allure Report** – test reporting
-- **GitHub Actions** – continuous integration
+- **GitHub Actions** – continuous integration, report published to GitHub Pages
 
 ## Project Structure
 
 ```text
-src/test/java
+.github/
+├── scripts/
+│   └── test-summary.py
+└── workflows/
+    └── maven-tests.yml
+
+src/test/java/
 ├── api/
 │   ├── ApiSpecs.java
 │   ├── AllureLoggingFilter.java
@@ -48,9 +63,15 @@ src/test/java
 │
 └── utils/
     ├── AllureAttachments.java
+    ├── AllureEnvironment.java
     ├── ConfigReader.java
-    ├── TestConstants.java
-    └── TestDataGenerator.java
+    ├── TestDataGenerator.java
+    └── TestGroups.java
+
+src/test/resources/
+├── allure/
+│   └── categories.json
+└── config.properties
 ```
 
 ## Framework Design
@@ -59,11 +80,21 @@ Tests are layered so that they describe what is verified, not how a request is b
 
 **Test → API Client → Request Specification**
 
-- **Request specification (`ApiSpecs`)** holds the base URI, content type, and reporting filter in one place. There is no global `RestAssured.baseURI`, avoiding shared static state.
+- **Request specification (`ApiSpecs`)** holds the base URI, content type and reporting filter in one place. There is no global `RestAssured.baseURI`, so nothing depends on shared static state.
 - **API clients (`AuthClient`, `CategoryClient`)** wrap endpoints and return the raw `Response`, so every test keeps full control over its assertions.
-- **Automatic reporting:** `AllureLoggingFilter` attaches the actual request and response for every call. Passwords, tokens, and Authorization/Cookie headers are masked.
-- **Test cleanup:** Resources created by tests are registered for deletion and removed in an `@AfterMethod` hook, even if a test fails. Cleanup is best-effort: failures are attached to the Allure report rather than failing the test. Cleanup requests appear under *Tear Down* in Allure.
-- **Unique test data:** Test data is generated with a random suffix, helping prevent collisions between tests and previous runs.
+- **Models** are plain data classes (DTOs) that Jackson maps to and from JSON. They are used by both tests and clients and are not a layer of their own.
+- **Automatic reporting:** `AllureLoggingFilter` attaches the actual request and response of every call to the Allure report. Passwords, tokens and `Authorization` / `Cookie` headers are masked in this one place.
+- **Test cleanup:** resources created by a test are registered for deletion and removed in an `@AfterMethod` hook, even if the test fails. Cleanup is best-effort: a failure is attached to the report instead of failing the test. Cleanup requests appear under *Tear Down* in Allure.
+- **Unique test data:** names and slugs get a random suffix, so tests do not collide with each other or with earlier runs.
+- **Test groups:** tests are tagged `smoke`, `regression` and `negative` (see `TestGroups`).
+- **Dynamic Allure environment:** `AllureEnvironment` writes the target API, Java version, OS and selected groups into the report instead of hard-coded text.
+
+### Design Decisions
+
+- **Own Allure filter instead of an extra library.** The framework needs no additional dependency for request/response attachments, and masking of sensitive values lives in one class.
+- **Negative login tests use a user that does not exist.** Repeated failed logins against the real demo account could lock it and break every other test, so a wrong-password test for that account is deliberately avoided.
+- **Clients do not assert.** Whether a response is correct is the test's decision. This keeps the same clients reusable for different scenarios, including negative ones.
+- **Credentials are read from the environment first,** then from a local `.env` file, and the framework fails with an explicit message if they are missing.
 
 ## Configuration
 
@@ -73,12 +104,19 @@ The API base URL is configured in `src/test/resources/config.properties`:
 base.url=https://api-v4.practicesoftwaretesting.com
 ```
 
-Test credentials are provided through environment variables and are not stored in the repository.
-
-Required environment variables:
+Credentials are read from environment variables, or from a local `.env` file (ignored by Git):
 
 - `CUSTOMER_EMAIL`
 - `CUSTOMER_PASSWORD`
+
+Example `.env`:
+
+```text
+CUSTOMER_EMAIL=your-email
+CUSTOMER_PASSWORD=your-password
+```
+
+The account used in this project is the public demo account of the Practice Software Testing application, which exists for practising test automation. Credentials are still kept out of the repository and passed as environment variables, so the framework works the same way with private accounts. For GitHub Actions they are configured as repository secrets with the same names.
 
 ## Running Tests
 
@@ -95,11 +133,23 @@ mvn test -Dtest=AuthenticationTests
 mvn test -Dtest=CategoriesTests
 ```
 
+### Running Tests by Group
+
+| Group | Description |
+|---|---|
+| `smoke` | Essential functionality checks |
+| `regression` | The complete suite |
+| `negative` | Negative and error-handling scenarios |
+
+```bash
+mvn clean test -Dgroups=smoke
+mvn clean test -Dgroups=regression
+mvn clean test -Dgroups=negative
+```
+
 ## Test Reporting
 
-The project uses Allure Report for test execution visualization.
-
-Generate and open the Allure report locally:
+The project uses Allure Report. After a test run, generate and open the report locally:
 
 ```bash
 mvn io.qameta.allure:allure-maven:2.15.0:serve
@@ -107,25 +157,53 @@ mvn io.qameta.allure:allure-maven:2.15.0:serve
 
 The report contains:
 
-- Test execution details
-- Request and response payloads (with sensitive values masked)
-- API status codes
-- Execution time
+- Test execution details and execution time
+- Request and response payloads (sensitive values masked)
 - Test categorization by feature and story
+- Failed and broken test categories
 - Environment information
+
+The report of the latest successful run on `master` is also published online (link at the top of this file).
 
 ## Continuous Integration
 
-GitHub Actions automatically runs the test suite on pushes and pull requests targeting `master`.
+GitHub Actions runs the test suite:
 
-The CI pipeline:
+- on every push to any branch
+- on pull requests targeting `master`
+- manually, with a choice of test group (`all`, `smoke`, `regression`, `negative`)
 
-- Sets up Java 17 and Maven
-- Runs the automated API tests
-- Generates the Allure report
-- Uploads the report as a downloadable GitHub Actions artifact
-- Supports manual workflow execution through GitHub Actions
+The pipeline:
 
-Allure reports can be downloaded from the **Artifacts** section of each workflow run.
+- sets up Java 17 and caches Maven dependencies
+- runs the API tests (manual runs are named after the selected test group, other runs after the commit message or pull request title)
+- shows a per-test results table (status and duration) in the summary of the workflow run
+- generates the Allure report and uploads it as a downloadable artifact (kept for 14 days)
+- publishes the report to GitHub Pages
 
-**13 automated API tests** are currently included in the suite.
+### Publishing to GitHub Pages
+
+The report is published only when all of the following are true, so the public page always shows the complete suite from a green build:
+
+- the run is on `master`
+- all tests passed
+- a manual run selected the group `all`
+
+### Downloading the Report from a Run
+
+Download the `allure-report` artifact from the **Artifacts** section of a workflow run and extract it. The report needs a web server, so serve the extracted folder:
+
+```bash
+python -m http.server 8000
+```
+
+Then open `http://localhost:8000`.
+
+## Scope and Roadmap
+
+**Scope:** The suite is a focused showcase: authentication and category management, including negative scenarios, rather than the whole API. It runs against a shared public demo API, so it depends on that service's availability and runs sequentially.
+
+**Planned improvements:**
+- JSON Schema (contract) validation of responses
+- Authorization checks (for example 403 for a user without the required role)
+- Additional resources (products, brands) and an end-to-end purchase flow

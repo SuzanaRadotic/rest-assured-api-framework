@@ -4,6 +4,8 @@ import io.restassured.http.Method;
 import io.restassured.response.Response;
 import models.CategoryRequest;
 
+import java.util.Map;
+
 import static io.restassured.RestAssured.given;
 
 /**
@@ -26,6 +28,16 @@ public class CategoryClient {
     public Response create(CategoryRequest request) {
         return given(ApiSpecs.base())
                 .body(request)
+                .post(CATEGORIES);
+    }
+
+    /**
+     * Sends exactly the given fields. Unlike {@link #create(CategoryRequest)} a field that is
+     * not in the map is really absent from the JSON (the DTO would send it as null).
+     */
+    public Response createRaw(Map<String, Object> body) {
+        return given(ApiSpecs.base())
+                .body(body)
                 .post(CATEGORIES);
     }
 

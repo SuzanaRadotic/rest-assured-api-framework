@@ -1,6 +1,7 @@
 package utils;
 
 import models.CategoryRequest;
+import models.LoginRequest;
 import net.datafaker.Faker;
 
 import java.util.UUID;
@@ -30,6 +31,17 @@ public class TestDataGenerator {
 
     public static CategoryRequest createUpdatedCategoryRequest(Integer parentId) {
         return buildCategoryRequest("Updated Category", parentId);
+    }
+
+    /**
+     * Credentials for an account that does not exist. Deliberately not the real customer with a
+     * wrong password: repeated failed logins can lock that shared demo account and break other tests.
+     */
+    public static LoginRequest createUnknownUserLoginRequest() {
+        return new LoginRequest(
+                "unknown-" + uniqueSuffix() + "@example.com",
+                "not-a-real-password-" + uniqueSuffix()
+        );
     }
 
     private static CategoryRequest buildCategoryRequest(String prefix, Integer parentId) {
