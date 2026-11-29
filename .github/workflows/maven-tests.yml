@@ -6,6 +6,17 @@ on:
     branches:
       - master
   workflow_dispatch:
+    inputs:
+      test_group:
+        description: 'Select TestNG group to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - smoke
+          - regression
+          - negative
 
 permissions:
   contents: read
@@ -26,14 +37,24 @@ jobs:
           cache: maven
 
       - name: Run tests
-        run: mvn test
+        run: |
+          if [ "$TEST_GROUP" = "all" ]; then
+            mvn -B clean test
+          else
+            mvn -B clean test -Dgroups="$TEST_GROUP"
+          fi
         env:
           CUSTOMER_EMAIL: ${{ secrets.CUSTOMER_EMAIL }}
           CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
+          TEST_GROUP: ${{ inputs.test_group || 'all' }}
 
       - name: Generate Allure report
         if: always()
-        run: mvn io.qameta.allure:allure-maven:report
+        run: mvn -B io.qameta.allure:allure-maven:2.15.0:report
+
+      - name: Generate test summary
+        if: always()
+        run: python3 .github/scripts/test-summary.py
 
       - name: Upload Allure report artifact
         if: always()
@@ -41,3 +62,5 @@ jobs:
         with:
           name: allure-report
           path: target/site/allure-maven-plugin
+          if-no-files-found: warn
+          retention-days: 14
