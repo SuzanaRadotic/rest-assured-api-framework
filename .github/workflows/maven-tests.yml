@@ -1,4 +1,5 @@
 name: Maven Tests
+run-name: Maven Tests - ${{ inputs.test_group || 'all' }} - ${{ github.ref_name }}
 
 on:
   push:
