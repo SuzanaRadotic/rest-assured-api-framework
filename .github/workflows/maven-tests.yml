@@ -1,5 +1,5 @@
-name: Maven Tests
-run-name: Maven Tests - ${{ inputs.test_group || 'all' }} - ${{ github.ref_name }}
+name: Rest Assured API Tests
+run-name: Rest Assured API Tests - ${{ inputs.test_group || 'all' }}
 
 on:
   push:
