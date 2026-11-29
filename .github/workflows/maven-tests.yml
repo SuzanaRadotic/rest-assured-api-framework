@@ -1,5 +1,7 @@
 name: Rest Assured API Tests
-run-name: Rest Assured API Tests - ${{ inputs.test_group || 'all' }}
+# Manual runs are named after the selected group. For push and pull request runs the expression
+# is empty, so GitHub falls back to its default: the commit message or the pull request title.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Rest Assured API Tests - {0}', inputs.test_group) || '' }}
 
 on:
   push:
