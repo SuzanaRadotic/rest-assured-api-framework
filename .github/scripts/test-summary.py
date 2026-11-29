@@ -1,141 +1,100 @@
-#!/usr/bin/env python3
-"""Writes a readable test summary for the GitHub Actions run page.
+name: Rest Assured API Tests
+# Manual runs are named after the selected group. For push and pull request runs the expression
+# is empty, so GitHub falls back to its default: the commit message or the pull request title.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Rest Assured API Tests - {0}', inputs.test_group) || '' }}
 
-Reads the Surefire XML reports, prints a Markdown summary and (when running in GitHub Actions)
-appends it to the job summary. Tests are grouped by class, names are turned into plain sentences
-and failures are listed first.
-"""
-import glob
-import html
-import os
-import re
-import xml.etree.ElementTree as ET
+on:
+  push:
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      test_group:
+        description: 'Select TestNG group to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - smoke
+          - regression
+          - negative
 
-REPORTS = "target/surefire-reports/TEST-*.xml"
+permissions:
+  contents: read
 
-# Expand all class sections up to this many tests; larger runs show only failing classes open.
-OPEN_ALL_LIMIT = 30
+jobs:
+  test:
+    runs-on: ubuntu-latest
 
-ACRONYMS = {"api", "http", "json", "url", "jwt", "id", "put", "patch"}
-ICONS = {"passed": "✅", "failed": "❌", "skipped": "⏭️"}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
 
-def humanize(method_name: str) -> str:
-    """shouldReturn401WhenGettingCurrentUserWithoutToken
-    -> Should return 401 when getting current user without token"""
-    words = re.sub(
-        r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])", " ", method_name
-    ).split()
-    words = [w.upper() if w.lower() in ACRONYMS else w.lower() for w in words]
-    sentence = " ".join(words)
-    return sentence[:1].upper() + sentence[1:]
+      - name: Run tests
+        run: |
+          if [ "$TEST_GROUP" = "all" ]; then
+            mvn -B clean test
+          else
+            mvn -B clean test -Dgroups="$TEST_GROUP"
+          fi
+        env:
+          CUSTOMER_EMAIL: ${{ secrets.CUSTOMER_EMAIL }}
+          CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
+          TEST_GROUP: ${{ inputs.test_group || 'all' }}
 
+      - name: Generate Allure report
+        if: always()
+        run: mvn -B io.qameta.allure:allure-maven:2.15.0:report
 
-def cell(text: str, limit: int = 200) -> str:
-    text = " ".join(text.split())
-    if len(text) > limit:
-        text = text[: limit - 1] + "…"
-    return html.escape(text).replace("|", "&#124;")  # keeps <401> and | from breaking the table
+      - name: Generate test summary
+        if: always()
+        run: python3 .github/scripts/test-summary.py
 
+      - name: Upload Allure report artifact
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: allure-report
+          path: target/site/allure-maven-plugin
+          if-no-files-found: warn
+          retention-days: 14
 
-def read_results():
-    results = []  # (class, method, status, seconds, detail)
-    for path in sorted(glob.glob(REPORTS)):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue
-        for case in root.iter("testcase"):
-            status, detail = "passed", ""
-            for tag, label in (("failure", "failed"), ("error", "failed"), ("skipped", "skipped")):
-                node = case.find(tag)
-                if node is not None:
-                    status = label
-                    detail = (node.get("message") or node.text or "").strip()
-                    break
-            results.append((
-                (case.get("classname") or "").split(".")[-1],
-                case.get("name") or "",
-                status,
-                float(case.get("time") or 0),
-                detail,
-            ))
-    return results
+      # Published only from master, only after a green run, and never for a partial (smoke/negative)
+      # manual run, so the public report always shows the complete suite.
+      - name: Upload report for GitHub Pages
+        if: success() && github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all')
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/site/allure-maven-plugin
 
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all')
+    runs-on: ubuntu-latest
 
-def build_summary(results) -> str:
-    lines = ["## Test Execution Summary", ""]
+    # Only this job gets the Pages permissions; the test job keeps read-only access
+    permissions:
+      pages: write
+      id-token: write
 
-    if not results:
-        lines.append("No Surefire XML reports were found. The build may have failed before the tests ran.")
-        return "\n".join(lines) + "\n"
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
-    total = len(results)
-    passed = sum(r[2] == "passed" for r in results)
-    failed = sum(r[2] == "failed" for r in results)
-    skipped = sum(r[2] == "skipped" for r in results)
-    duration = sum(r[3] for r in results)
+    concurrency:
+      group: pages
+      cancel-in-progress: false
 
-    if failed:
-        verdict = f"❌ {failed} of {total} tests failed"
-    elif skipped:
-        verdict = f"⚠️ All executed tests passed, {skipped} skipped"
-    else:
-        verdict = f"✅ All {total} tests passed"
-
-    lines += [
-        f"**{verdict}**",
-        "",
-        "| Total | Passed | Failed | Skipped | Duration |",
-        "|---:|---:|---:|---:|---:|",
-        f"| {total} | {passed} | {failed} | {skipped} | {duration:.1f}s |",
-        "",
-    ]
-
-    problems = [r for r in results if r[2] != "passed"]
-    if problems:
-        lines += ["### Needs attention", "", "| | Test | Details |", "|---|---|---|"]
-        for cls, method, status, _, detail in problems:
-            lines.append(
-                f"| {ICONS[status]} | **{cls}**<br>{cell(humanize(method))} | {cell(detail, 300) or '-'} |"
-            )
-        lines.append("")
-
-    lines += ["### Results by class", ""]
-    by_class = {}
-    for r in results:
-        by_class.setdefault(r[0], []).append(r)
-
-    for cls in sorted(by_class):
-        rows = by_class[cls]
-        ok = sum(r[2] == "passed" for r in rows)
-        has_problem = ok != len(rows)
-        icon = "❌" if any(r[2] == "failed" for r in rows) else ("⚠️" if has_problem else "✅")
-        open_attr = " open" if (total <= OPEN_ALL_LIMIT or has_problem) else ""
-
-        lines += [
-            f"<details{open_attr}>",
-            f"<summary><b>{icon} {html.escape(cls)}</b> &nbsp;·&nbsp; {ok}/{len(rows)} passed</summary>",
-            "",
-            "| | Test | Time |",
-            "|---|---|---:|",
-        ]
-        for _, method, status, seconds, _ in sorted(rows, key=lambda r: (r[2] == "passed", r[1])):
-            lines.append(f"| {ICONS[status]} | {cell(humanize(method))} | {seconds:.2f}s |")
-        lines += ["", "</details>", ""]
-
-    return "\n".join(lines)
-
-
-def main():
-    summary = build_summary(read_results())
-    print(summary)
-
-    github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if github_summary:
-        with open(github_summary, "a", encoding="utf-8") as file:
-            file.write(summary)
-
-
-if __name__ == "__main__":
-    main()
+    steps:
+      - name: Deploy Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -176,7 +176,7 @@ GitHub Actions runs the test suite:
 The pipeline:
 
 - sets up Java 17 and caches Maven dependencies
-- runs the API tests (run names include the selected test group)
+- runs the API tests (manual runs are named after the selected test group, other runs after the commit message or pull request title)
 - shows a per-test results table (status and duration) in the summary of the workflow run
 - generates the Allure report and uploads it as a downloadable artifact (kept for 14 days)
 - publishes the report to GitHub Pages
