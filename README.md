@@ -14,7 +14,7 @@ Automated API test suite for the hosted Sprint 4 version (api-v4) of the [Practi
 |---|---|---|
 | Authentication | `POST /users/login` | successful login; unknown user returns 401 |
 | Authentication | `GET /users/me` | authenticated request; missing token returns 401; invalid token returns 401 |
-| Categories | `GET /categories` | status 200; every category has an id, name and slug |
+| Categories | `GET /categories` | status 200; every category has an id, name and slug; unknown path returns 404; `PUT` / `PATCH` return 405 |
 | Categories | `POST /categories` | 201 with response data matching the request; missing name returns 422 (both `null` and absent field); duplicate slug returns 409 |
 | Categories | `PUT /categories/{id}` | update verified by reading the category back |
 | Categories | `DELETE /categories/{id}` | 204, then 404 when the category is requested again |

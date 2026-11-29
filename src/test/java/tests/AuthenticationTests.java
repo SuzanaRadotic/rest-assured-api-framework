@@ -20,7 +20,7 @@ public class AuthenticationTests extends BaseTest {
     // =======================
     // POST /users/login
     // =======================
-    @Story("Login")
+    @Story("POST /users/login")
     @Test(groups = {TestGroups.SMOKE, TestGroups.REGRESSION})
     public void shouldReturnAccessTokenWhenLoggingIn() {
 
@@ -43,7 +43,7 @@ public class AuthenticationTests extends BaseTest {
         );
     }
 
-    @Story("Login")
+    @Story("POST /users/login")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn401WhenLoggingInWithUnknownUser() {
 
@@ -63,7 +63,7 @@ public class AuthenticationTests extends BaseTest {
     // =======================
     // GET /users/me
     // =======================
-    @Story("Current user")
+    @Story("GET /users/me")
     @Test(groups = {TestGroups.SMOKE, TestGroups.REGRESSION})
     public void shouldReturnCurrentUserWhenAuthenticated() {
 
@@ -92,7 +92,7 @@ public class AuthenticationTests extends BaseTest {
         );
     }
 
-    @Story("Current user")
+    @Story("GET /users/me")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn401WhenGettingCurrentUserWithoutToken() {
 
@@ -102,7 +102,7 @@ public class AuthenticationTests extends BaseTest {
                 .statusCode(401);
     }
 
-    @Story("Current user")
+    @Story("GET /users/me")
     @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn401WhenGettingCurrentUserWithInvalidToken() {
 
