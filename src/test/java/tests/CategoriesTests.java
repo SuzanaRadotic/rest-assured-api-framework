@@ -10,9 +10,12 @@ import models.CategoryRequest;
 import models.CategoryResponse;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+import org.testng.asserts.SoftAssert;
 import utils.TestDataGenerator;
+import utils.TestGroups;
 
 import java.util.List;
+import java.util.Map;
 
 @Epic("Practice Software Testing API")
 @Feature("Categories")
@@ -22,7 +25,7 @@ public class CategoriesTests extends BaseTest {
     // GET /categories
     // =======================
     @Story("GET /categories")
-    @Test
+    @Test(groups = {TestGroups.SMOKE, TestGroups.REGRESSION})
     public void shouldReturn200WhenGettingCategories() {
 
         Response response = categories.getAll();
@@ -32,10 +35,13 @@ public class CategoriesTests extends BaseTest {
     }
 
     @Story("GET /categories")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION})
     public void shouldReturnCategoriesWithValidData() {
 
         Response response = categories.getAll();
+
+        response.then()
+                .statusCode(200);
 
         // Get response as list of categories
         List<CategoryResponse> categoryList =
@@ -47,28 +53,23 @@ public class CategoriesTests extends BaseTest {
                 "Categories response should not be empty"
         );
 
-        // Validate each category
-        for (CategoryResponse category : categoryList) {
+        // Validate every category and report ALL violations at once, not only the first
+        SoftAssert softly = new SoftAssert();
 
-            Assert.assertNotNull(
-                    category.getId(),
-                    "Category id should not be null"
-            );
+        for (int i = 0; i < categoryList.size(); i++) {
+            CategoryResponse category = categoryList.get(i);
+            String position = "Category[" + i + "] (id=" + category.getId() + ")";
 
-            Assert.assertNotNull(
-                    category.getName(),
-                    "Category name should not be null"
-            );
-
-            Assert.assertNotNull(
-                    category.getSlug(),
-                    "Category slug should not be null"
-            );
+            softly.assertNotNull(category.getId(), position + " id should not be null");
+            softly.assertNotNull(category.getName(), position + " name should not be null");
+            softly.assertNotNull(category.getSlug(), position + " slug should not be null");
         }
+
+        softly.assertAll();
     }
 
-    @Story("GET /categories")
-    @Test
+    @Story("Routing and HTTP methods")
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn404WhenResourceIsNotFound() {
 
         Response response = categories.sendRaw(Method.GET, "/category");
@@ -77,8 +78,8 @@ public class CategoriesTests extends BaseTest {
                 .statusCode(404);
     }
 
-    @Story("GET /categories")
-    @Test
+    @Story("Routing and HTTP methods")
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldNotAllowPutMethodOnCategoriesEndpoint() {
 
         Response response = categories.sendRaw(Method.PUT, "/categories");
@@ -87,8 +88,8 @@ public class CategoriesTests extends BaseTest {
                 .statusCode(405);
     }
 
-    @Story("GET /categories")
-    @Test
+    @Story("Routing and HTTP methods")
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldNotAllowPatchMethodOnCategoriesEndpoint() {
 
         Response response = categories.sendRaw(Method.PATCH, "/categories");
@@ -101,7 +102,7 @@ public class CategoriesTests extends BaseTest {
     // POST /categories
     // =======================
     @Story("POST /categories")
-    @Test
+    @Test(groups = {TestGroups.SMOKE, TestGroups.REGRESSION})
     public void shouldReturn201WhenCreatingCategory() {
 
         CategoryRequest request =
@@ -116,7 +117,7 @@ public class CategoriesTests extends BaseTest {
     }
 
     @Story("POST /categories")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION})
     public void shouldCreateCategoryWithValidResponseData() {
 
         CategoryRequest request =
@@ -156,7 +157,7 @@ public class CategoriesTests extends BaseTest {
     }
 
     @Story("POST /categories")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn422WhenCreatingCategoryWithInvalidData() {
 
         CategoryRequest request = new CategoryRequest();
@@ -170,7 +171,20 @@ public class CategoriesTests extends BaseTest {
     }
 
     @Story("POST /categories")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
+    public void shouldReturn422WhenCreatingCategoryWithoutName() {
+
+        // The name field is absent from the JSON (the test above sends it as null)
+        Response response = categories.createRaw(
+                Map.of("slug", "slug-without-name-" + System.nanoTime())
+        );
+        trackCreatedCategory(response);
+
+        response.then().statusCode(422);
+    }
+
+    @Story("POST /categories")
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
     public void shouldReturn409WhenCreatingCategoryWithExistingSlug() {
 
         CategoryRequest request =
@@ -190,7 +204,7 @@ public class CategoriesTests extends BaseTest {
     // ==============================
 
     @Story("PUT /categories/{categoryId}")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION})
     public void shouldUpdateCategorySuccessfully() {
 
         int categoryId = createCategoryForTest(
@@ -234,7 +248,7 @@ public class CategoriesTests extends BaseTest {
     // ================================
 
     @Story("DELETE /categories/{categoryId}")
-    @Test
+    @Test(groups = {TestGroups.REGRESSION})
     public void shouldDeleteCategorySuccessfully() {
 
         // Arrange: create category
@@ -249,6 +263,19 @@ public class CategoriesTests extends BaseTest {
 
         // Verify deletion
         categories.getTree(categoryId)
+                .then()
+                .statusCode(404);
+    }
+
+    // ===================================
+    // GET /categories/tree/{categoryId}
+    // ===================================
+
+    @Story("GET /categories/tree/{categoryId}")
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.NEGATIVE})
+    public void shouldReturn404WhenGettingNonExistentCategory() {
+
+        categories.getTree(999_999_999)
                 .then()
                 .statusCode(404);
     }

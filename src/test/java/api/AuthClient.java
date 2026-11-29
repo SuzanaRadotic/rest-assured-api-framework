@@ -2,7 +2,7 @@ package api;
 
 import io.restassured.response.Response;
 import models.LoginRequest;
-import utils.TestConstants;
+import utils.ConfigReader;
 
 import static io.restassured.RestAssured.given;
 
@@ -19,14 +19,19 @@ public class AuthClient {
 
     public Response loginAsCustomer() {
         return login(new LoginRequest(
-                TestConstants.CUSTOMER_EMAIL,
-                TestConstants.CUSTOMER_PASSWORD
+                ConfigReader.getCustomerEmail(),
+                ConfigReader.getCustomerPassword()
         ));
     }
 
     public Response getCurrentUser(String accessToken) {
         return given(ApiSpecs.base())
                 .header("Authorization", "Bearer " + accessToken)
+                .get("/users/me");
+    }
+
+    public Response getCurrentUserWithoutToken() {
+        return given(ApiSpecs.base())
                 .get("/users/me");
     }
 }
