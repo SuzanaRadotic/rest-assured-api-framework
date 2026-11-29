@@ -65,3 +65,34 @@ jobs:
           path: target/site/allure-maven-plugin
           if-no-files-found: warn
           retention-days: 14
+
+      # Published only from master, only after a green run, and never for a partial (smoke/negative)
+      # manual run, so the public report always shows the complete suite.
+      - name: Upload report for GitHub Pages
+        if: success() && github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all')
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/site/allure-maven-plugin
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all')
+    runs-on: ubuntu-latest
+
+    # Only this job gets the Pages permissions; the test job keeps read-only access
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
+    steps:
+      - name: Deploy Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
