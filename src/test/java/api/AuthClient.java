@@ -1,7 +1,6 @@
 package api;
 
 import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import models.LoginRequest;
 import utils.ConfigReader;
 
@@ -26,7 +25,7 @@ public class AuthClient {
     }
 
     public Response getCurrentUser(String accessToken) {
-        return authorized(accessToken)
+        return ApiSpecs.authenticatedRequest(accessToken)
                 .get("/users/me");
     }
 
@@ -36,17 +35,12 @@ public class AuthClient {
     }
 
     public Response logout(String accessToken) {
-        return authorized(accessToken)
+        return ApiSpecs.authenticatedRequest(accessToken)
                 .get("/users/logout");
     }
 
     public Response refresh(String accessToken) {
-        return authorized(accessToken)
+        return ApiSpecs.authenticatedRequest(accessToken)
                 .get("/users/refresh");
-    }
-
-    private RequestSpecification authorized(String accessToken) {
-        return given(ApiSpecs.base())
-                .header("Authorization", "Bearer " + accessToken);
     }
 }

@@ -17,7 +17,7 @@ import utils.TestGroups;
 import java.util.List;
 import java.util.Map;
 
-@Epic("Practice Software Testing API")
+@Epic("Catalog")
 @Feature("Categories")
 public class CategoriesTests extends BaseTest {
 

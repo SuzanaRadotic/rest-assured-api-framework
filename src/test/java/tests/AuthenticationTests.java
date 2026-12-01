@@ -13,7 +13,7 @@ import utils.ConfigReader;
 import utils.TestDataGenerator;
 import utils.TestGroups;
 
-@Epic("Practice Software Testing API")
+@Epic("Identity")
 @Feature("Authentication")
 public class AuthenticationTests extends BaseTest {
 
