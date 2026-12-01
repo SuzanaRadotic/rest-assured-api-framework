@@ -8,6 +8,9 @@ on:
   pull_request:
     branches:
       - master
+  schedule:
+    # Weekly (Monday 03:00 UTC). Also keeps the Allure history cache from expiring
+    - cron: '0 3 * * 1'
   workflow_dispatch:
     inputs:
       test_group:
@@ -39,6 +42,15 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # Allure trend charts need the results of earlier runs. They are kept in the Actions cache.
+      - name: Restore Allure history
+        uses: actions/cache/restore@v4
+        with:
+          path: allure-history
+          key: allure-history-${{ github.run_id }}
+          restore-keys: |
+            allure-history-
+
       - name: Run tests
         run: |
           if [ "$TEST_GROUP" = "all" ]; then
@@ -51,12 +63,54 @@ jobs:
           CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
           TEST_GROUP: ${{ inputs.test_group || 'all' }}
 
+      - name: Add previous history to Allure results
+        if: always()
+        run: |
+          mkdir -p target/allure-results/history
+          if [ -d allure-history ]; then
+            cp -r allure-history/. target/allure-results/history/
+          fi
+
+      # Lets Allure label trend points with the run number and link back to this run
+      - name: Add Allure executor info
+        if: always()
+        run: |
+          mkdir -p target/allure-results
+          cat > target/allure-results/executor.json <<EOF
+          {
+            "name": "GitHub Actions",
+            "type": "github",
+            "url": "${{ github.server_url }}/${{ github.repository }}",
+            "buildOrder": ${{ github.run_number }},
+            "buildName": "Run #${{ github.run_number }}",
+            "buildUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }
+          EOF
+
       - name: Generate Allure report
         if: always()
         run: mvn -B io.qameta.allure:allure-maven:2.15.0:report
 
+      - name: Collect updated Allure history
+        if: always()
+        run: |
+          rm -rf allure-history
+          if [ -d target/site/allure-maven-plugin/history ]; then
+            cp -r target/site/allure-maven-plugin/history allure-history
+          fi
+
+      # Only complete runs on master write history, so pull requests and partial manual runs
+      # (smoke/negative) do not distort the trend. Failed runs are saved too, on purpose.
+      - name: Save Allure history
+        if: always() && github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all') && hashFiles('allure-history/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: allure-history
+          key: allure-history-${{ github.run_id }}
+
       - name: Generate test summary
         if: always()
+        continue-on-error: true
         run: python3 .github/scripts/test-summary.py
 
       - name: Upload Allure report artifact
