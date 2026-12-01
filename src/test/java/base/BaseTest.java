@@ -4,6 +4,8 @@ import api.AuthClient;
 import api.CategoryClient;
 import io.restassured.response.Response;
 import models.CategoryRequest;
+import models.LoginResponse;
+import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeSuite;
 import utils.AllureAttachments;
@@ -75,6 +77,20 @@ public abstract class BaseTest {
         trackCreatedCategory(response);
         response.then().statusCode(201);
         return response.jsonPath().getInt("id");
+    }
+
+    /**
+     * Arrange step for tests that need a logged-in customer. Every test logs in for itself:
+     * the token is deliberately not shared, because a logout in one test invalidates it
+     * for every other test that would reuse it.
+     */
+    protected String loginAsCustomerForTest() {
+        Response response = auth.loginAsCustomer();
+        response.then().statusCode(200);
+
+        String accessToken = response.as(LoginResponse.class).getAccessToken();
+        Assert.assertNotNull(accessToken, "Login should return an access token");
+        return accessToken;
     }
 
     @BeforeSuite(alwaysRun = true)
