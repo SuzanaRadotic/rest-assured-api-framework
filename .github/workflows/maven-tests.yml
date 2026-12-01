@@ -87,14 +87,6 @@ jobs:
           }
           EOF
 
-      - name: Verify Allure executor info
-        if: always()
-        run: |
-          echo "Executor file:"
-          cat target/allure-results/executor.json
-          echo "Allure results files:"
-          ls -la target/allure-results/
-
       - name: Generate Allure report
         if: always()
         run: mvn -B io.qameta.allure:allure-maven:2.15.0:report
