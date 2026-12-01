@@ -6,19 +6,24 @@ Automated API test suite for the hosted Sprint 4 version (api-v4) of the [Practi
 
 **Live Allure report:** https://SuzanaRadotic.github.io/rest-assured-api-framework/ (latest successful run on `master`)
 
+
 ## What Is Covered
 
-**18 automated API tests** across authentication and category management, including negative scenarios.
+**30 automated API tests** across authentication and category management, including positive and negative scenarios.
 
 | Area | Endpoint | Scenarios |
-|---|---|---|
-| Authentication | `POST /users/login` | successful login; unknown user returns 401 |
-| Authentication | `GET /users/me` | authenticated request; missing token returns 401; invalid token returns 401 |
-| Categories | `GET /categories` | status 200; every category has an id, name and slug; unknown path returns 404; `PUT` / `PATCH` return 405 |
-| Categories | `POST /categories` | 201 with response data matching the request; missing name returns 422 (both `null` and absent field); duplicate slug returns 409 |
-| Categories | `PUT /categories/{id}` | update verified by reading the category back |
-| Categories | `DELETE /categories/{id}` | 204, then 404 when the category is requested again |
-| Categories | `GET /categories/tree/{id}` | non-existent category returns 404 |
+|---|--|---|
+| Authentication | `POST /users/login` | Successful login; unknown user returns 401 |
+| Authentication | `GET /users/me` | Authenticated request; missing token returns 401; invalid token returns 401 |
+| Authentication | `POST /users/logout` | Logout and verification that the access token is invalidated |
+| Authentication | `POST /users/refresh` | Refresh token and verify that the returned access token works |
+| Categories | `GET /categories` | Successful retrieval; category response data validation; unknown path returns 404; unsupported `PUT` / `PATCH` methods return 405 |
+| Categories | `POST /categories` | Successful creation; response data matches the request; missing name returns 422 (null and absent field); duplicate slug returns 409 |
+| Categories | `PUT /categories/{id}` | Update category and verify the updated data |
+| Categories | `DELETE /categories/{id}` | Successful deletion; deleted category returns 404 |
+| Categories | `GET /categories/tree/{id}` | Non-existent category returns 404 |
+| Categories | `GET /categories/search` | Search endpoint scenarios, including positive and negative cases |
+
 
 ## Technology Stack
 
@@ -161,6 +166,7 @@ The report contains:
 - Test categorization by feature and story
 - Failed and broken test categories
 - Environment information
+- Test history and trend information
 
 The report of the latest successful run on `master` is also published online (link at the top of this file).
 
@@ -171,6 +177,8 @@ GitHub Actions runs the test suite:
 - on every push to any branch
 - on pull requests targeting `master`
 - manually, with a choice of test group (`all`, `smoke`, `regression`, `negative`)
+- weekly, through a scheduled workflow run 
+- preserves Allure history between runs
 
 The pipeline:
 
