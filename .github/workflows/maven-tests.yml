@@ -44,7 +44,7 @@ jobs:
 
       # Allure trend charts need the results of earlier runs. They are kept in the Actions cache.
       - name: Restore Allure history
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: allure-history
           key: allure-history-${{ github.run_id }}
@@ -103,7 +103,7 @@ jobs:
       # (smoke/negative) do not distort the trend. Failed runs are saved too, on purpose.
       - name: Save Allure history
         if: always() && github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || inputs.test_group == 'all') && hashFiles('allure-history/**') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: allure-history
           key: allure-history-${{ github.run_id }}
