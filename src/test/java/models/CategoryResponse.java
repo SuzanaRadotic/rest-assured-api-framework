@@ -1,7 +1,6 @@
 package models;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -22,7 +21,7 @@ public class CategoryResponse {
     private String slug;
 
     @JsonProperty("sub_categories")
-    private List<String> subCategories;
+    private List<CategoryResponse> subCategories;
 
     public Integer getId() {
         return id;
@@ -56,11 +55,11 @@ public class CategoryResponse {
         this.slug = slug;
     }
 
-    public List<String> getSubCategories() {
+    public List<CategoryResponse> getSubCategories() {
         return subCategories;
     }
 
-    public void setSubCategories(List<String> subCategories) {
+    public void setSubCategories(List<CategoryResponse> subCategories) {
         this.subCategories = subCategories;
     }
 }

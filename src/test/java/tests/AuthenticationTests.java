@@ -111,4 +111,65 @@ public class AuthenticationTests extends BaseTest {
         response.then()
                 .statusCode(401);
     }
+
+    // =======================
+    // GET /users/logout
+    // =======================
+    @Story("GET /users/logout")
+    @Test(groups = {TestGroups.REGRESSION})
+    public void shouldInvalidateTokenAfterLogout() {
+
+        String accessToken = loginAsCustomerForTest();
+
+        auth.getCurrentUser(accessToken)
+                .then()
+                .statusCode(200);
+
+        auth.logout(accessToken)
+                .then()
+                .statusCode(200);
+
+        // The same token must no longer be accepted
+        auth.getCurrentUser(accessToken)
+                .then()
+                .statusCode(401);
+    }
+
+    // =======================
+    // GET /users/refresh
+    // =======================
+    @Story("GET /users/refresh")
+    @Test(groups = {TestGroups.REGRESSION})
+    public void shouldReturnWorkingTokenWhenRefreshing() {
+
+        String accessToken = loginAsCustomerForTest();
+
+        Response refreshResponse = auth.refresh(accessToken);
+
+        refreshResponse.then()
+                .statusCode(200);
+
+        String refreshedToken =
+                refreshResponse.jsonPath().getString("access_token");
+
+        Assert.assertNotNull(
+                refreshedToken,
+                "Refresh should return a new access token"
+        );
+
+        Assert.assertNotNull(
+                refreshResponse.jsonPath().getString("token_type"),
+                "Refresh should return the token type"
+        );
+
+        Assert.assertTrue(
+                refreshResponse.jsonPath().getInt("expires_in") > 0,
+                "Refresh should return a positive expires_in value"
+        );
+
+        // The refreshed token must be usable
+        auth.getCurrentUser(refreshedToken)
+                .then()
+                .statusCode(200);
+    }
 }

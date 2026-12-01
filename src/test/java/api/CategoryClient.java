@@ -20,9 +20,20 @@ public class CategoryClient {
                 .get(CATEGORIES);
     }
 
+    public Response getTree() {
+        return given(ApiSpecs.base())
+                .get(CATEGORIES + "/tree");
+    }
+
     public Response getTree(int categoryId) {
         return given(ApiSpecs.base())
                 .get(CATEGORIES + "/tree/" + categoryId);
+    }
+
+    public Response search(String query) {
+        return given(ApiSpecs.base())
+                .queryParam("q", query)
+                .get(CATEGORIES + "/search");
     }
 
     public Response create(CategoryRequest request) {
